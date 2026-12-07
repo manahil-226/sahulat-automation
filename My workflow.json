@@ -1,0 +1,732 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "5670c923-46a3-4530-894b-f2c6017e7c8e",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -784,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "13fY4_oOa-7704l4lkKbR5s1KnGyBW7Ju",
+          "mode": "list",
+          "cachedResultName": "customer_requests.xlsx",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13fY4_oOa-7704l4lkKbR5s1KnGyBW7Ju/edit?usp=drivesdk&ouid=105691510518505568060&rtpof=true&sd=true"
+        },
+        "options": {}
+      },
+      "id": "6b8e1141-3a84-48e1-bf00-22ed89ae7e44",
+      "name": "Download file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -560,
+        -160
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "XXKMwrgXrPtAY4KH",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "id": "efb1b247-2f2e-4c1e-add8-2dac3e628fae",
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -336,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all().slice(0, 10);\n\nfunction hash(str) {\n  let h = 0;\n  for (let i = 0; i < str.length; i++) {\n    h = (h * 31 + str.charCodeAt(i)) | 0;\n  }\n  return Math.abs(h).toString(36).toUpperCase();\n}\n\nreturn items.map(item => {\n  const data = item.json;\n\n  const name =\n    data[\"Customer Name\"] ||\n    data.Name ||\n    data.name ||\n    \"\";\n\n  const email = data.Email || data.email || \"\";\n\n  const bookingId =\n    data[\"Booking ID\"] ||\n    data.booking_id ||\n    \"\";\n\n  const complaint =\n    data.Complaint ||\n    data.Request ||\n    data[\"Customer Request\"] ||\n    data.Message ||\n    data.message ||\n    \"\";\n\n  const uniqueData = `${email}|${bookingId}|${complaint}`;\n  const ticketId = \"SH-\" + hash(uniqueData);\n\n  const valid = Boolean(\n    String(name).trim() &&\n    String(email).trim() &&\n    String(complaint).trim()\n  );\n\n  return {\n    json: {\n      ...data,\n      \"Ticket ID\": ticketId,\n      \"Validation Status\": valid ? \"Valid\" : \"Invalid\"\n    }\n  };\n});\n"
+      },
+      "id": "e50003bb-e6a6-4344-ba71-e069b7ed814a",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        -160
+      ],
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\nconst originalItems = $('Code in JavaScript').all();\n\nreturn items.map((item, index) => {\n  let raw = item.json.text;\n\n  // Clean Gemini response\n  raw = String(raw || \"\").trim();\n  raw = raw.replace(/^```(?:json)?\\s*/i, \"\");\n  raw = raw.replace(/\\s*```$/, \"\");\n\n  // Convert Gemini JSON into real fields\n  const parsed = JSON.parse(raw);\n\n  // Get matching original customer data\n  const original = originalItems[index]?.json || {};\n\n  return {\n    json: {\n      ...original,\n      ...parsed\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        -160
+      ],
+      "id": "64d2ea0d-7ec6-4a95-b4ee-c12ea99cd876",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3648c0be-b3f2-4c99-abbc-ee8501910b2c",
+              "leftValue": "={{ $json[\"Validation Status\"] }}",
+              "rightValue": "Valid",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        112,
+        -160
+      ],
+      "id": "d4cbdb29-3f3e-4c0e-b125-1b3203205727",
+      "name": "If",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.Category }}",
+                    "rightValue": "Refund",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "98074f53-7dbb-400f-9596-818488c3cc2c"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9b4733a5-d44e-4713-a5a0-d23e697ce424",
+                    "leftValue": "={{ $json.Category }}",
+                    "rightValue": "=Reschedule",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "861cb692-4391-4eb7-b4fa-5137481f4459",
+                    "leftValue": "={{ $json.Category }}",
+                    "rightValue": "Late Provider",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "e05c4da9-bea0-47c1-94c2-3aec5bc88843",
+                    "leftValue": "={{ $json.Category }}",
+                    "rightValue": "Overcharge",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ab3e37bb-14fd-4439-9eb5-18abcf3fc5e9",
+                    "leftValue": "={{ $json.Category }}",
+                    "rightValue": "Payment issue",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "b93a21ff-6526-41f7-9fc4-4e3ed914b7db",
+                    "leftValue": "={{ $json.Category }}",
+                    "rightValue": "Feedback",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2b7cd410-6e71-4a4f-9e7d-3cf7ec42b4f7",
+                    "leftValue": "={{ $json.Category }}",
+                    "rightValue": "Other",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1360,
+        -240
+      ],
+      "id": "ba2e3915-d6f3-4b3b-b243-bd910d2e3369",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1m4_uOB1uNko8b1HN_h9Pix5lz0svQJm7EJHhxw9lg2M",
+          "mode": "list",
+          "cachedResultName": "Sahulat Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1m4_uOB1uNko8b1HN_h9Pix5lz0svQJm7EJHhxw9lg2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1m4_uOB1uNko8b1HN_h9Pix5lz0svQJm7EJHhxw9lg2M/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Human Needed": "={{ $json[\"Human Needed\"] }}",
+            "Ticket ID": "={{ $json[\"Ticket ID\"] }}",
+            "Name": "={{ $json[\"Customer Name\"] }}",
+            "Email": "={{ $json[\"Email\"] }}",
+            "Booking ID": "={{ $json[\"Booking ID\"] }}",
+            "Category": "={{ $json[\"Category\"] }}",
+            "Sentiment": "=\t{{ $json[\"Sentiment\"] }}",
+            "Priority": "={{ $json[\"Priority\"] }}",
+            "Summary": "={{ $json[\"Summary\"] }}",
+            "AI Response": "={{ $json[\"Suggested Response\"] }}",
+            "Status": "New"
+          },
+          "matchingColumns": [
+            "Ticket ID"
+          ],
+          "schema": [
+            {
+              "id": "Ticket ID",
+              "displayName": "Ticket ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Booking ID",
+              "displayName": "Booking ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sentiment",
+              "displayName": "Sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI Response",
+              "displayName": "AI Response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Human Needed",
+              "displayName": "Human Needed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1584,
+        -160
+      ],
+      "id": "a7f93011-17b6-4a8a-a531-8f60cdc0d00c",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "2pJv6rbIDXSbrFH7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are a customer support and booking assistant.\n\nAnalyze each customer request.\n\nReturn these fields:\n- Category: Refund, Late Provider, Reschedule,\n  Overcharge, Payment Issue, Feedback, Other\n- Sentiment\n- Priority\n- Summary\n- Suggested Response\n- Human Needed: Yes or No\n\nUse the available booking tools whenever\nbooking information is needed.\n\nNever create or modify a booking without\nexplicit customer confirmation.\n\nAsk for missing information when necessary.\nNever invent booking or provider information.\n\nReturn structured JSON containing the\nanalysis fields and any relevant action result.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        784,
+        -160
+      ],
+      "id": "a7f7f1d9-47d5-4445-835e-278c63a34ca2",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        80
+      ],
+      "id": "b4e2bfde-b145-4e45-ada3-452e2f683416",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "kXIuZong8W9I2WlJ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "=Find an existing booking using its Booking ID.",
+        "jsCode": "const bookingId = query.booking_id;\n\nconst rows = $('Extract Bookings').all();\n\nconst booking = rows.find(item =>\n  String(item.json[\"Booking ID\"]).trim() ===\n  String(bookingId).trim()\n);\n\nreturn booking\n  ? { found: true, booking: booking.json }\n  : { found: false, message: \"Booking not found\" };\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        1040,
+        32
+      ],
+      "id": "36cfb471-7e97-43a0-bf36-88d5b37ec3c8",
+      "name": "get_booking"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1i9oqBnawScnnyAYgiZvgMYZv-fS-EGMG",
+          "mode": "list",
+          "cachedResultName": "bookings_lookup.xlsx",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1i9oqBnawScnnyAYgiZvgMYZv-fS-EGMG/edit?usp=drivesdk&ouid=105691510518505568060&rtpof=true&sd=true"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        336,
+        -160
+      ],
+      "id": "ed3fe5f3-0b5b-4f0c-8e6d-30a281d40858",
+      "name": "Download file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "XXKMwrgXrPtAY4KH",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        -160
+      ],
+      "id": "c6b99d72-57b6-4376-b2f1-86e2daa7654d",
+      "name": "Extract from File1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Download file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "624d7926-198b-47f4-830a-ca8db6e0fa4d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "393b0c3b5c241be1e39285f26c0513e52276ff072ff9bc5336e44099a830e153"
+  },
+  "nodeGroups": [],
+  "id": "EfvGy1jr1Nt82Ie9",
+  "tags": []
+}
